@@ -20,7 +20,7 @@ Product Store Service with UI
 """
 from flask import jsonify, request, abort
 from flask import url_for  # noqa: F401 pylint: disable=unused-import
-from service.models import Product
+from service.models import Product, Category
 from service.common import status  # HTTP Status Codes
 from . import app
 
@@ -90,7 +90,7 @@ def create_products():
     # Uncomment this line of code once you implement READ A PRODUCT
     #
     # location_url = url_for("get_products", product_id=product.id, _external=True)
-    location_url = "/"  # delete once READ is implemented
+    location_url = url_for("get_products", product_id=product.id, _external=True)
     return jsonify(message), status.HTTP_201_CREATED, {"Location": location_url}
 
 
@@ -126,3 +126,52 @@ def create_products():
 #
 # PLACE YOUR CODE TO DELETE A PRODUCT HERE
 #
+
+@app.route("/products/<int:product_id>", methods=["GET"])
+def get_products(product_id):
+    """Read one product, returning 404 when absent."""
+    product = Product.find(product_id)
+    if product is None:
+        abort(status.HTTP_404_NOT_FOUND, "Product not found")
+    return jsonify(product.serialize()), status.HTTP_200_OK
+
+
+@app.route("/products/<int:product_id>", methods=["PUT"])
+def update_products(product_id):
+    """Update an existing product."""
+    check_content_type("application/json")
+    product = Product.find(product_id)
+    if product is None:
+        abort(status.HTTP_404_NOT_FOUND, "Product not found")
+    product.deserialize(request.get_json())
+    product.update()
+    return jsonify(product.serialize()), status.HTTP_200_OK
+
+
+@app.route("/products/<int:product_id>", methods=["DELETE"])
+def delete_products(product_id):
+    """Delete a product; repeating the request is harmless."""
+    product = Product.find(product_id)
+    if product is not None:
+        product.delete()
+    return "", status.HTTP_204_NO_CONTENT
+
+
+@app.route("/products", methods=["GET"])
+def list_products():
+    """List all products, optionally filtered by name, category or availability."""
+    products = Product.query
+    if "name" in request.args:
+        products = products.filter(Product.name == request.args["name"])
+    if "category" in request.args:
+        try:
+            category = Category[request.args["category"].upper()]
+        except KeyError:
+            abort(status.HTTP_400_BAD_REQUEST, "Invalid category")
+        products = products.filter(Product.category == category)
+    if "available" in request.args:
+        available = request.args["available"].lower()
+        if available not in ("true", "false"):
+            abort(status.HTTP_400_BAD_REQUEST, "Availability must be true or false")
+        products = products.filter(Product.available == (available == "true"))
+    return jsonify([product.serialize() for product in products]), status.HTTP_200_OK
