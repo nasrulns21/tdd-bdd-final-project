@@ -104,3 +104,65 @@ class TestProductModel(unittest.TestCase):
     #
     # ADD YOUR TEST CASES HERE
     #
+
+    def test_read_product(self):
+        """Read a persisted product by ID."""
+        product = ProductFactory()
+        product.create()
+        db.session.expire_all()
+        self.assertEqual(Product.find(product.id).serialize(), product.serialize())
+        self.assertIsNone(Product.find(999999))
+
+    def test_update_product(self):
+        """Persist updates and retrieve the changed record."""
+        product = ProductFactory()
+        product.create()
+        product.name = "Updated product"
+        product.available = False
+        product.update()
+        db.session.expire_all()
+        found = Product.find(product.id)
+        self.assertEqual(found.name, "Updated product")
+        self.assertFalse(found.available)
+
+    def test_delete_product(self):
+        """Delete only the selected product."""
+        product = ProductFactory()
+        product.create()
+        product_id = product.id
+        product.delete()
+        self.assertIsNone(Product.find(product_id))
+        self.assertEqual(Product.all(), [])
+
+    def test_list_all_products(self):
+        """List all persisted products."""
+        products = [ProductFactory() for _ in range(3)]
+        for product in products:
+            product.create()
+        self.assertEqual({p.id for p in Product.all()}, {p.id for p in products})
+
+    def test_find_by_name(self):
+        """Find exact names and exclude other products."""
+        for name in ["Hat", "Hat", "Shoes"]:
+            ProductFactory(name=name).create()
+        results = list(Product.find_by_name("Hat"))
+        self.assertEqual(len(results), 2)
+        self.assertTrue(all(p.name == "Hat" for p in results))
+        self.assertEqual(list(Product.find_by_name("Missing")), [])
+
+    def test_find_by_category(self):
+        """Find only products in the requested category."""
+        for category in [Category.FOOD, Category.FOOD, Category.TOOLS]:
+            ProductFactory(category=category).create()
+        results = list(Product.find_by_category(Category.FOOD))
+        self.assertEqual(len(results), 2)
+        self.assertTrue(all(p.category == Category.FOOD for p in results))
+
+    def test_find_by_availability(self):
+        """Find both available and unavailable products."""
+        for available in [True, True, False]:
+            ProductFactory(available=available).create()
+        for available, count in [(True, 2), (False, 1)]:
+            results = list(Product.find_by_availability(available))
+            self.assertEqual(len(results), count)
+            self.assertTrue(all(p.available == available for p in results))
