@@ -178,3 +178,70 @@ class TestProductRoutes(TestCase):
         data = response.get_json()
         # logging.debug("data = %s", data)
         return len(data)
+
+    def test_read_product(self):
+        """Read the created record using its location."""
+        product = self._create_products()[0]
+        response = self.client.get(f"{BASE_URL}/{product.id}")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json(), product.serialize())
+        self.assertEqual(self.client.get(f"{BASE_URL}/999999").status_code, 404)
+
+    def test_update_product(self):
+        """Update a product and confirm persistence."""
+        product = self._create_products()[0]
+        data = product.serialize()
+        data["name"] = "Changed"
+        response = self.client.put(f"{BASE_URL}/{product.id}", json=data)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.client.get(f"{BASE_URL}/{product.id}").get_json()["name"], "Changed")
+        self.assertEqual(self.client.put(f"{BASE_URL}/999999", json=data).status_code, 404)
+
+    def test_delete_product(self):
+        """Delete a product and verify it cannot be read."""
+        product = self._create_products()[0]
+        url = f"{BASE_URL}/{product.id}"
+        self.assertEqual(self.client.delete(url).status_code, 204)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertEqual(self.client.delete(url).status_code, 204)
+
+    def test_list_all_products(self):
+        """List every created product."""
+        products = self._create_products(3)
+        response = self.client.get(BASE_URL)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual({p["id"] for p in response.get_json()}, {p.id for p in products})
+
+    def test_list_by_name(self):
+        """Filter names including spaces."""
+        for name in ["Red Hat", "Red Hat", "Shoes"]:
+            product = ProductFactory(name=name)
+            self.assertEqual(self.client.post(BASE_URL, json=product.serialize()).status_code, 201)
+        response = self.client.get(BASE_URL, query_string={"name": "Red Hat"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.get_json()), 2)
+        self.assertTrue(all(p["name"] == "Red Hat" for p in response.get_json()))
+
+    def test_list_by_category(self):
+        """Return only the requested category."""
+        for category in ["FOOD", "FOOD", "TOOLS"]:
+            data = ProductFactory().serialize()
+            data["category"] = category
+            self.client.post(BASE_URL, json=data)
+        response = self.client.get(BASE_URL, query_string={"category": "FOOD"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.get_json()), 2)
+        self.assertTrue(all(p["category"] == "FOOD" for p in response.get_json()))
+        self.assertEqual(self.client.get(BASE_URL, query_string={"category": "BAD"}).status_code, 400)
+
+    def test_list_by_availability(self):
+        """Filter both boolean availability values."""
+        for available in [True, True, False]:
+            data = ProductFactory(available=available).serialize()
+            self.client.post(BASE_URL, json=data)
+        for available, count in [(True, 2), (False, 1)]:
+            response = self.client.get(BASE_URL, query_string={"available": str(available)})
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(len(response.get_json()), count)
+            self.assertTrue(all(p["available"] == available for p in response.get_json()))
+        self.assertEqual(self.client.get(BASE_URL, query_string={"available": "maybe"}).status_code, 400)
