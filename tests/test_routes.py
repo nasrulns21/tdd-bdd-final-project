@@ -184,7 +184,13 @@ class TestProductRoutes(TestCase):
         product = self._create_products()[0]
         response = self.client.get(f"{BASE_URL}/{product.id}")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.get_json(), product.serialize())
+        data = response.get_json()
+        self.assertEqual(data["id"], product.id)
+        self.assertEqual(data["name"], product.name)
+        self.assertEqual(data["description"], product.description)
+        self.assertEqual(Decimal(data["price"]), product.price)
+        self.assertEqual(data["available"], product.available)
+        self.assertEqual(data["category"], product.category.name)
         self.assertEqual(self.client.get(f"{BASE_URL}/999999").status_code, 404)
 
     def test_update_product(self):
