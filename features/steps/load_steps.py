@@ -50,3 +50,13 @@ def step_impl(context):
         #
         # ADD YOUR CODE HERE TO CREATE PRODUCTS VIA THE REST API
         #
+
+        product = {
+            "name": row["name"],
+            "description": row["description"],
+            "price": row["price"],
+            "available": row["available"].lower() == "true",
+            "category": row["category"],
+        }
+        context.resp = requests.post(rest_endpoint, json=product, timeout=10)
+        assert context.resp.status_code == HTTP_201_CREATED, context.resp.text
