@@ -32,3 +32,9 @@ class ProductFactory(factory.Factory):
 
     id = factory.Sequence(lambda n: n)
    ## Add code to create Fake Products 
+
+    name = factory.Faker("word")
+    description = factory.Faker("sentence")
+    price = FuzzyDecimal(0.50, 2000.00, 2)
+    available = FuzzyChoice([True, False])
+    category = FuzzyChoice(list(Category))
