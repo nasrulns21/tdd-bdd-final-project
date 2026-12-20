@@ -132,3 +132,33 @@ def step_impl(context, element_name, text_string):
     )
     element.clear()
     element.send_keys(text_string)
+
+@when('I press the "{button}" button')
+def step_impl(context, button):
+    """Click an enabled UI button."""
+    element = WebDriverWait(context.driver, context.wait_seconds).until(
+        expected_conditions.element_to_be_clickable((By.ID, button.lower() + "-btn"))
+    )
+    element.click()
+
+@then('I should see "{text_string}"')
+def step_impl(context, text_string):
+    """Wait for text in the search results."""
+    assert WebDriverWait(context.driver, context.wait_seconds).until(
+        expected_conditions.text_to_be_present_in_element((By.ID, "search_results"), text_string)
+    )
+
+@then('I should not see "{text_string}" in the results')
+def step_impl(context, text_string):
+    """Ensure excluded products are absent once the search succeeds."""
+    WebDriverWait(context.driver, context.wait_seconds).until(
+        expected_conditions.text_to_be_present_in_element((By.ID, "flash_message"), "Success")
+    )
+    assert text_string not in context.driver.find_element(By.ID, "search_results").text
+
+@then('I should see the message "{message}"')
+def step_impl(context, message):
+    """Wait for the UI status message."""
+    assert WebDriverWait(context.driver, context.wait_seconds).until(
+        expected_conditions.text_to_be_present_in_element((By.ID, "flash_message"), message)
+    )
